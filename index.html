@@ -3,6 +3,7 @@
 <div id="incoming"></div></div>
 <div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><p id="status"></p></div>
 <div class="card"><h3>Remote Screen</h3><p>After Accept, press Share Screen on the other phone. Tap the picture to tap that phone.</p><img id="screen" style="width:100%;border-radius:12px;background:#111;min-height:220px" alt="Remote screen"></div>
+<div class="card"><h3>File & Screenshot</h3><input type="file" id="filein"><button onclick="sendFile()">Send File</button><button onclick="saveShot()">Save Screenshot</button><p id="filemsg"></p></div>
 <div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
 
 <div class="card"><h3>Recent & Favorites</h3><div id="recent"></div></div>
@@ -73,7 +74,7 @@ async function sendChat(){
 async function loadChat(){
   if(!sessionId)return;
   const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.asc','GET');
-  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.filter(m=>!String(m.body||'').startsWith('[frame]')).map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>').join('');
+  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.filter(m=>!String(m.body||'').startsWith('[frame]')).map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+(String(m.body||'').startsWith('[file]')?'<a download href="'+String(m.body).split('|').slice(1).join('|')+'">Download '+String(m.body).slice(6).split('|')[0].replace(/</g,'&lt;')+'</a>':String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'))+'</div>').join('');
 }
 gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
 // Recent devices and favorites
@@ -152,7 +153,41 @@ document.addEventListener('click',async e=>{
   const y=((e.clientY-rect.top)/rect.height).toFixed(3);
   await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[tap]'+x+','+y});
 });
-setInterval(()=>{bridgeSession();loadFrame()},2000);
+setInterval(()=>{bridgeSession();loadFrame()},800);
+// Swipe on remote screen, screenshot, small file transfer
+let touchStart=null;
+document.addEventListener('touchstart',e=>{
+  if(e.target.id==='screen')touchStart=e.touches[0];
+},{passive:true});
+document.addEventListener('touchend',async e=>{
+  if(!touchStart||e.target.id!=='screen'||!sessionId)return;
+  const rect=e.target.getBoundingClientRect(),end=e.changedTouches[0];
+  const x1=((touchStart.clientX-rect.left)/rect.width).toFixed(3);
+  const y1=((touchStart.clientY-rect.top)/rect.height).toFixed(3);
+  const x2=((end.clientX-rect.left)/rect.width).toFixed(3);
+  const y2=((end.clientY-rect.top)/rect.height).toFixed(3);
+  touchStart=null;
+  if(Math.abs(x2-x1)>0.05||Math.abs(y2-y1)>0.05)
+    await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[swipe]'+x1+','+y1+','+x2+','+y2});
+});
+function saveShot(){
+  const img=document.getElementById('screen');
+  if(!img.src.startsWith('data:image')){document.getElementById('filemsg').textContent='No screen picture yet.';return}
+  const a=document.createElement('a');a.href=img.src;a.download='meghdesk-screenshot.jpg';a.click();
+}
+async function sendFile(){
+  const f=document.getElementById('filein').files[0];
+  if(!f){document.getElementById('filemsg').textContent='Choose a file first.';return}
+  if(!sessionId){document.getElementById('filemsg').textContent='Connect first.';return}
+  if(f.size>200000){document.getElementById('filemsg').textContent='File too big. Max 200 KB for now.';return}
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[file]'+f.name+'|'+reader.result});
+    document.getElementById('filemsg').textContent='File sent ✓';
+  };
+  reader.readAsDataURL(f);
+}
+
 
 if(localStorage.getItem('ml_dark')==='1')document.body.style.background='#07122e';
 
