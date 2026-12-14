@@ -1,35 +1,43 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeghDesk by MeghLabs</title><style>body{font-family:system-ui;background:#eef2f8;color:#111;margin:0;padding:16px}.wrap{max-width:860px;margin:auto}.card{background:#fff;color:#111;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 4px 18px rgba(10,30,80,.10)} .hero{background:linear-gradient(135deg,#0b2a6b,#123a8a);color:#fff} .hero .code{color:#fff} .top{display:flex;justify-content:space-between;align-items:center} .brand{font-size:26px;font-weight:900;color:#0b2a6b} .ready{color:#128a3a;font-weight:700}input,button{padding:12px;border-radius:11px;border:1px solid #ccc;font-size:16px;margin:4px 4px 4px 0}button{background:#123a8a;color:#fff;border:0;font-weight:800;cursor:pointer}.green{background:#128a3a}.red{background:#b42318}.code{font-size:34px;font-weight:900;letter-spacing:3px;color:#123a8a}li{margin:8px 0}.msg{background:#eef3ff;border-radius:10px;padding:8px;margin:6px 0}</style></head><body><div class="wrap"><div class="top"><div class="brand">☁ MeghDesk</div><div>☰</div></div><p class="ready">● Ready to connect (secure connection)</p>
 <div class="card hero"><h3>Your Address</h3><div class="code" id="mycode">--- --- ---</div><button onclick="gen(true)">New Code</button><p id="reg"></p>
 <div id="incoming"></div></div>
-<div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><button class="red" onclick="disconnect()">Disconnect</button><button onclick="webShare()">Share My Screen (Web)</button><p id="status"></p></div>
-<div class="card"><h3>Remote Screen</h3><p>After Accept, press Share Screen on the other phone. Tap or swipe the picture to control that phone.</p><p id="framestat"></p><button onclick="sendKey('back')">◀ Back</button><button onclick="sendKey('home')">● Home</button><button onclick="sendKey('recents')">■ Recents</button><img id="screen" style="width:100%;border-radius:12px;background:#111;min-height:220px" alt="Remote screen"></div>
+<div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><button class="red" onclick="disconnect()">Disconnect</button><button onclick="webShare()">Share My Screen (Web)</button><p id="status"></p><p id="sessionbox" style="word-break:break-all"></p></div>
+<div class="card"><h3>Remote Screen</h3><p>After Accept, press Share Screen on the other phone. Tap or swipe the picture to control that phone.</p><p id="framestat"></p><button onclick="sendKey('back')">◀ Back</button><button onclick="sendKey('home')">● Home</button><button onclick="sendKey('recents')">■ Recents</button><video id="remotevideo" autoplay playsinline style="width:100%;border-radius:12px;background:#111;display:none"></video><img id="screen" style="width:100%;border-radius:12px;background:#111;min-height:220px" alt="Remote screen"></div>
 <div class="card"><h3>File & Screenshot</h3><input type="file" id="filein"><button onclick="sendFile()">Send File</button><button onclick="saveShot()">Save Screenshot</button><p id="filemsg"></p></div>
 <div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
 
 <div class="card"><h3>Recent & Favorites</h3><div id="recent"></div></div>
 <div class="card"><h3>QR Connect</h3><img id="qr" width="180" alt="QR code"><p>Scan this QR with the other phone.</p></div>
 <div class="card"><h3>Tools</h3>
-<button onclick="voiceCall()">Voice Call</button><button onclick="endVoice()">End Voice</button>
+<button onclick="voiceCall()">Voice Call</button><button onclick="endVoice()">End Voice</button><button onclick="toggleMute()">Mute</button>
 <button onclick="clipShare()">Clipboard Share</button>
 <button onclick="wakeCmd()">Wake / Restart</button>
 <button onclick="toggleDark()">Dark Mode</button>
 <button onclick="setPassword()">Password Access</button>
 <p id="tool"></p></div>
 <div class="card"><h3>Session Record</h3><div id="record"></div></div>
-<div class="card"><h3>Features</h3><ul><li>Connect with device code ✓</li><li>Permission required every time: Accept / Reject ✓</li><li>Chat ✓</li><li>Live screen view ✓</li><li>Touch control: tap, swipe, Back/Home/Recents ✓</li><li>File transfer up to 200 KB ✓</li><li>Screenshot save ✓</li><li>Disconnect button ✓</li><li>English first, Bangla later</li></ul><p><b>Status:</b> Device code, connection request, accept/reject and chat work through Supabase. On a phone, screen sharing and touch control use the MeghDesk app buttons. On a computer browser, Share My Screen (Web) also works.</p></div></div>
+<div class="card"><h3>Features</h3><ul><li>Connect with device code ✓</li><li>Permission required every time: Accept / Reject ✓</li><li>Chat ✓</li><li>Live screen view ✓</li><li>Touch control: tap, swipe, Back/Home/Recents ✓</li><li>File transfer up to 2 MB ✓</li><li>Screenshot save ✓</li><li>Disconnect button ✓</li><li>English first, Bangla later</li></ul><p><b>Status:</b> Device code, connection request, accept/reject and chat work through Supabase. On a phone, screen sharing and touch control use the MeghDesk app buttons. On a computer browser, Share My Screen (Web) also works.</p></div></div>
 <script>
 const SB='https://xydqnjhkxphxwprwwaca.supabase.co',KEY='sb_publishable_3mszxUqAFVBeOZ2M3dZ_qg_v0JaSgGr';
 let myCode=localStorage.getItem('ml_code')||'',sessionId=localStorage.getItem('ml_session')||'',accepted=false;
-async function api(path,method,body){const r=await fetch(SB+'/rest/v1/'+path,{method,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});const t=await r.text();try{return JSON.parse(t)}catch(e){return t}}
+async function api(path,method,body){
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      const r=await fetch(SB+'/rest/v1/'+path,{method,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});
+      const t=await r.text();try{return JSON.parse(t)}catch(e){return t}
+    }catch(e){await new Promise(res=>setTimeout(res,800*(attempt+1)))}
+  }
+  return {error:'network'};
+}
 async function gen(force){
   if(!myCode||force){const n=()=>Math.floor(100+Math.random()*900);myCode=n()+' '+n()+' '+n();localStorage.setItem('ml_code',myCode)}
   document.getElementById('mycode').textContent=myCode;
   const r=await api('devices','POST',{code:myCode,name:'MeghLabs device'});
   document.getElementById('reg').textContent=Array.isArray(r)?'Device registered online ✓':'Device already registered ✓';
-  checkIncoming();
+  checkIncoming();if(typeof showQR==='function')showQR();
 }
 async function checkIncoming(){
-  if(!myCode)return;
+  if(!myCode||accepted)return;
   const r=await api('sessions?device_code=eq.'+encodeURIComponent(myCode)+'&status=eq.waiting&order=created_at.desc&limit=1','GET');
   const box=document.getElementById('incoming');
   if(Array.isArray(r)&&r.length){sessionId=r[0].id;localStorage.setItem('ml_session',sessionId);
@@ -38,6 +46,7 @@ async function checkIncoming(){
 }
 async function decide(st){
   const r=await api('sessions?id=eq.'+sessionId,'PATCH',{status:st});
+  accepted=(st==='accepted');if(accepted){bridgeSession();record('Connected')}
   document.getElementById('incoming').innerHTML='<p>'+(st==='accepted'?'Accepted ✓ Chat is open below. Screen sharing comes with the Android app.':'Rejected ✗')+'</p>';
   loadChat();
 }
@@ -52,7 +61,7 @@ async function connect(){
   const r=await api('sessions','POST',{device_code:c,status:'waiting'});
   if(Array.isArray(r)){sessionId=r[0].id;localStorage.setItem('ml_session',sessionId);
     document.getElementById('status').textContent='Request sent ✓ Waiting for the other phone to accept...';saveRecent(c);record('Connect request to '+c);
-    pollStatus();
+    pollTries=0;pollStatus();
   }else document.getElementById('status').textContent='Error: '+JSON.stringify(r).slice(0,160);
 }
 let polling=false,pollTries=0;
@@ -74,8 +83,25 @@ async function sendChat(){
 }
 async function loadChat(){
   if(!sessionId)return;
-  const r0=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=60','GET');const r=Array.isArray(r0)?r0.slice().reverse():r0;
-  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.filter(m=>!/^\[(frame|tap|swipe|key|rtc|command)\]/.test(String(m.body||''))).map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+(String(m.body||'').startsWith('[file]')?'<a download href="'+String(m.body).split('|').slice(1).join('|')+'">Download '+String(m.body).slice(6).split('|')[0].replace(/</g,'&lt;')+'</a>':String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'))+'</div>').join('');
+  const r0=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=60','GET');
+  const r=Array.isArray(r0)?r0.slice().reverse():r0;
+  if(!Array.isArray(r))return;
+  document.getElementById('chat').innerHTML=r
+    .filter(m=>!/^\[(frame|tap|swipe|key|rtc|command|filechunk)\]/.test(String(m.body||'')))
+    .map(m=>{
+      const body=String(m.body||'');
+      let text;
+      if(body.startsWith('[file]')){
+        const name=body.slice(6).split('|')[0].replace(/&/g,'&amp;').replace(/</g,'&lt;');
+        const data=body.split('|').slice(1).join('|');
+        text=data.startsWith('data:')
+          ? '<a download href="'+data+'">Download '+name+'</a>'
+          : 'File: '+name;
+      }else{
+        text=body.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      }
+      return '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+text+'</div>';
+    }).join('');
 }
 gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
 // Recent devices and favorites
@@ -109,25 +135,61 @@ function showRecord(){
   document.getElementById('record').innerHTML=r.map(x=>'<div class="msg">'+x+'</div>').join('')||'No sessions yet.';
 }
 // Tools
-let pc=null,localStream=null,rtcSeen=new Set();
-function rtcSend(obj){return api('messages','POST',{session_id:sessionId,sender:myCode,body:'[rtc]'+JSON.stringify(obj)})}
+let pc=null,localStream=null,rtcSeen=new Set(),iceQueue={voice:[],screen:[]};
+let pcScreen=null,screenStream=null;
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+function rtcSend(obj){obj.from=myCode;return api('messages','POST',{session_id:sessionId,sender:myCode,body:'[rtc]'+JSON.stringify(obj)})}
+async function flushIce(kind,peer){
+  const q=iceQueue[kind]||[];iceQueue[kind]=[];
+  for(const c of q){try{await peer.addIceCandidate(c)}catch(e){}}
+}
 async function makePc(){
-  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  if(pc)return pc;
+  pc=new RTCPeerConnection(RTC_CFG);
   localStream=await navigator.mediaDevices.getUserMedia({audio:true});
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   pc.ontrack=e=>{let a=document.getElementById('remoteaudio');
     if(!a){a=document.createElement('audio');a.id='remoteaudio';a.autoplay=true;document.body.appendChild(a)}
     a.srcObject=e.streams[0]};
-  pc.onicecandidate=e=>{if(e.candidate)rtcSend({type:'ice',from:myCode,candidate:e.candidate})};
-  pc.onconnectionstatechange=()=>{document.getElementById('tool').textContent='Voice: '+pc.connectionState};
+  pc.onicecandidate=e=>{if(e.candidate)rtcSend({kind:'voice',type:'ice',candidate:e.candidate})};
+  pc.onconnectionstatechange=async()=>{
+    document.getElementById('tool').textContent='Voice: '+pc.connectionState;
+    if(pc.connectionState==='failed'&&pc.restartIce){
+      try{pc.restartIce();const o=await pc.createOffer();await pc.setLocalDescription(o);
+        await rtcSend({kind:'voice',type:'offer',sdp:o})}catch(e){}
+    }};
   return pc;
+}
+function makeScreenPc(){
+  if(pcScreen)return pcScreen;
+  pcScreen=new RTCPeerConnection(RTC_CFG);
+  pcScreen.ontrack=e=>{
+    const v=document.getElementById('remotevideo');
+    v.srcObject=e.streams[0];v.style.display='block';
+    document.getElementById('screen').style.display='none';
+    document.getElementById('framestat').textContent='Live video connected ✓';
+  };
+  pcScreen.onicecandidate=e=>{if(e.candidate)rtcSend({kind:'screen',type:'ice',candidate:e.candidate})};
+  pcScreen.onconnectionstatechange=()=>{
+    if(pcScreen&&(pcScreen.connectionState==='failed'||pcScreen.connectionState==='disconnected')){
+      document.getElementById('framestat').textContent='Live video stopped, picture mode continues.';
+      document.getElementById('remotevideo').style.display='none';
+      document.getElementById('screen').style.display='block';
+    }};
+  return pcScreen;
+}
+function toggleMute(){
+  if(!localStream){document.getElementById('tool').textContent='No voice call.';return}
+  const t=localStream.getAudioTracks()[0];
+  if(t){t.enabled=!t.enabled;
+    document.getElementById('tool').textContent=t.enabled?'Microphone on.':'Microphone muted.'}
 }
 async function voiceCall(){
   if(!sessionId||!accepted){document.getElementById('tool').textContent='Connect and wait for Accept first.';return}
   try{
     await makePc();
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    await rtcSend({type:'offer',from:myCode,sdp:offer});
+    await rtcSend({kind:'voice',type:'offer',sdp:offer});
     document.getElementById('tool').textContent='Calling... ask the other side to keep MeghDesk open.';
     record('Voice call started');
   }catch(e){document.getElementById('tool').textContent='Microphone permission denied.'}
@@ -135,25 +197,40 @@ async function voiceCall(){
 function endVoice(){
   if(pc){pc.close();pc=null}
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
+  iceQueue.voice=[];
 }
 async function pollRtc(){
   if(!sessionId||!accepted)return;
-  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=10','GET');
+  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=30','GET');
   if(!Array.isArray(r))return;
   for(const m of r.slice().reverse()){
     if(rtcSeen.has(m.id)||m.sender===myCode||!String(m.body||'').startsWith('[rtc]'))continue;
     rtcSeen.add(m.id);
     try{
       const obj=JSON.parse(m.body.slice(5));
-      if(obj.type==='offer'&&!pc){
-        await makePc();await pc.setRemoteDescription(obj.sdp);
+      const kind=obj.kind||'voice';
+      if(kind==='screen'){
+        const peer=makeScreenPc();
+        if(obj.type==='offer'){
+          await peer.setRemoteDescription(obj.sdp);await flushIce('screen',peer);
+          const ans=await peer.createAnswer();await peer.setLocalDescription(ans);
+          await rtcSend({kind:'screen',type:'answer',sdp:ans});
+        }else if(obj.type==='answer'&&!peer.currentRemoteDescription){
+          await peer.setRemoteDescription(obj.sdp);await flushIce('screen',peer);
+        }else if(obj.type==='ice'){
+          if(peer.remoteDescription)await peer.addIceCandidate(obj.candidate);
+          else iceQueue.screen.push(obj.candidate);
+        }
+      }else if(obj.type==='offer'){
+        await makePc();await pc.setRemoteDescription(obj.sdp);await flushIce('voice',pc);
         const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-        await rtcSend({type:'answer',from:myCode,sdp:ans});
+        await rtcSend({kind:'voice',type:'answer',sdp:ans});
         document.getElementById('tool').textContent='Voice call connected.';
       }else if(obj.type==='answer'&&pc&&!pc.currentRemoteDescription){
-        await pc.setRemoteDescription(obj.sdp);
-      }else if(obj.type==='ice'&&pc&&pc.remoteDescription){
-        await pc.addIceCandidate(obj.candidate);
+        await pc.setRemoteDescription(obj.sdp);await flushIce('voice',pc);
+      }else if(obj.type==='ice'&&pc){
+        if(pc.remoteDescription)await pc.addIceCandidate(obj.candidate);
+        else iceQueue.voice.push(obj.candidate);
       }
     }catch(e){}
   }
@@ -188,6 +265,9 @@ async function disconnect(){
   const old=sessionId;
   sessionId='';accepted=false;localStorage.removeItem('ml_session');
   if(webStream){webStream.getTracks().forEach(t=>t.stop());webStream=null}
+  if(pcScreen){pcScreen.close();pcScreen=null}
+  const rv=document.getElementById('remotevideo');rv.style.display='none';rv.removeAttribute('src');
+  document.getElementById('screen').style.display='block';
   endVoice();
   try{if(window.Android&&Android.disconnect)Android.disconnect()}catch(e){}
   if(old)await api('sessions?id=eq.'+old,'PATCH',{status:'disconnected'});
@@ -206,6 +286,13 @@ async function webShare(){
   if(!sessionId||!accepted){document.getElementById('status').textContent='Connect and wait for Accept first, then share screen.';return}
   try{
     webStream=await navigator.mediaDevices.getDisplayMedia({video:true});
+    try{
+      const peer=makeScreenPc();
+      webStream.getTracks().forEach(t=>peer.addTrack(t,webStream));
+      const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+      await rtcSend({kind:'screen',type:'offer',sdp:offer});
+      document.getElementById('status').textContent='Sharing live video... picture mode also runs as backup.';
+    }catch(e){}
     const video=document.createElement('video');
     video.srcObject=webStream;await video.play();
     const canvas=document.createElement('canvas');
@@ -226,17 +313,17 @@ async function webShare(){
 }
 
 // Live screen view and remote tap
-function bridgeSession(){try{if(window.Android&&sessionId&&accepted)Android.setSession(sessionId)}catch(e){}}
+function bridgeSession(){try{if(window.Android&&sessionId&&accepted)Android.setSession(sessionId)}catch(e){}document.getElementById('sessionbox').textContent=(sessionId&&accepted)?'Session ID for PC/Mac agent: '+sessionId:''}
 async function loadFrame(){
   if(!sessionId)return;
-  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=10','GET');
+  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=25','GET');
   if(Array.isArray(r)){const f=r.find(m=>String(m.body||'').startsWith('[frame]')&&m.sender!==myCode);
     if(f&&f.id!==window._lastFrame){window._lastFrame=f.id;
       document.getElementById('screen').src='data:image/jpeg;base64,'+f.body.slice(7);
       document.getElementById('framestat').textContent='Screen updated '+new Date().toLocaleTimeString();}}
 }
 document.addEventListener('click',async e=>{
-  if(e.target.id!=='screen'||!sessionId||!accepted)return;
+  if((e.target.id!=='screen'&&e.target.id!=='remotevideo')||!sessionId||!accepted)return;
   const rect=e.target.getBoundingClientRect();
   const x=((e.clientX-rect.left)/rect.width).toFixed(3);
   const y=((e.clientY-rect.top)/rect.height).toFixed(3);
@@ -246,10 +333,10 @@ setInterval(()=>{bridgeSession();loadFrame()},800);
 // Swipe on remote screen, screenshot, small file transfer
 let touchStart=null;
 document.addEventListener('touchstart',e=>{
-  if(e.target.id==='screen')touchStart=e.touches[0];
+  if(e.target.id==='screen'||e.target.id==='remotevideo')touchStart=e.touches[0];
 },{passive:true});
 document.addEventListener('touchend',async e=>{
-  if(!touchStart||e.target.id!=='screen'||!sessionId||!accepted)return;
+  if(!touchStart||(e.target.id!=='screen'&&e.target.id!=='remotevideo')||!sessionId||!accepted)return;
   const rect=e.target.getBoundingClientRect(),end=e.changedTouches[0];
   const x1=((touchStart.clientX-rect.left)/rect.width).toFixed(3);
   const y1=((touchStart.clientY-rect.top)/rect.height).toFixed(3);
@@ -260,22 +347,66 @@ document.addEventListener('touchend',async e=>{
     await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[swipe]'+x1+','+y1+','+x2+','+y2});
 });
 function saveShot(){
+  const v=document.getElementById('remotevideo');
+  if(v.style.display!=='none'&&v.videoWidth){
+    const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+    c.getContext('2d').drawImage(v,0,0);
+    const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',0.85);
+    a.download='meghdesk-screenshot.jpg';a.click();return;
+  }
   const img=document.getElementById('screen');
   if(!img.src.startsWith('data:image')){document.getElementById('filemsg').textContent='No screen picture yet.';return}
   const a=document.createElement('a');a.href=img.src;a.download='meghdesk-screenshot.jpg';a.click();
 }
 async function sendFile(){
   const f=document.getElementById('filein').files[0];
-  if(!f){document.getElementById('filemsg').textContent='Choose a file first.';return}
-  if(!sessionId){document.getElementById('filemsg').textContent='Connect first.';return}
-  if(f.size>200000){document.getElementById('filemsg').textContent='File too big. Max 200 KB for now.';return}
+  const msg=document.getElementById('filemsg');
+  if(!f){msg.textContent='Choose a file first.';return}
+  if(!sessionId||!accepted){msg.textContent='Connect and wait for Accept first.';return}
+  if(f.size>2000000){msg.textContent='File too big. Max 2 MB for now.';return}
   const reader=new FileReader();
   reader.onload=async()=>{
-    await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[file]'+f.name+'|'+reader.result});
-    document.getElementById('filemsg').textContent='File sent ✓';
+    const data=String(reader.result);
+    const CHUNK=100000,total=Math.ceil(data.length/CHUNK);
+    const fid=Date.now().toString(36);
+    for(let i=0;i<total;i++){
+      msg.textContent='Sending file '+(i+1)+' / '+total+' ...';
+      const r=await api('messages','POST',{session_id:sessionId,sender:myCode,
+        body:'[filechunk]'+fid+'|'+i+'|'+total+'|'+f.name+'|'+data.slice(i*CHUNK,(i+1)*CHUNK)});
+      if(!Array.isArray(r)){msg.textContent='File send failed at part '+(i+1)+'.';return}
+    }
+    msg.textContent='File sent ✓';record('File sent: '+f.name);
   };
   reader.readAsDataURL(f);
 }
+const fileParts={};
+async function pollFiles(){
+  if(!sessionId)return;
+  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.desc&limit=80','GET');
+  if(!Array.isArray(r))return;
+  for(const m of r){
+    const body=String(m.body||'');
+    if(m.sender===myCode||!body.startsWith('[filechunk]'))continue;
+    const parts=body.slice(11).split('|');
+    if(parts.length<5)continue;
+    const fid=parts[0],idx=+parts[1],total=+parts[2],name=parts[3];
+    const data=parts.slice(4).join('|');
+    if(!fileParts[fid])fileParts[fid]={name,total,got:{},done:false};
+    fileParts[fid].got[idx]=data;
+    const fp=fileParts[fid];
+    if(!fp.done&&Object.keys(fp.got).length>=fp.total){
+      fp.done=true;
+      let full='';for(let i=0;i<fp.total;i++)full+=fp.got[i]||'';
+      if(full.startsWith('data:')){
+        const box=document.getElementById('chat');
+        const safe=fp.name.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+        box.innerHTML+='<div class="msg"><b>Other:</b> <a download="'+safe+'" href="'+full+'">Download '+safe+'</a></div>';
+        document.getElementById('filemsg').textContent='File received: '+fp.name;
+      }
+    }
+  }
+}
+setInterval(pollFiles,4000);
 
 
 if(localStorage.getItem('ml_dark')==='1')document.body.style.background='#07122e';
