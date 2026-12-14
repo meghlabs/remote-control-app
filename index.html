@@ -2,6 +2,7 @@
 <div class="card hero"><h3>Your Address</h3><div class="code" id="mycode">--- --- ---</div><button onclick="gen(true)">New Code</button><p id="reg"></p>
 <div id="incoming"></div></div>
 <div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><p id="status"></p></div>
+<div class="card"><h3>Remote Screen</h3><p>After Accept, press Share Screen on the other phone. Tap the picture to tap that phone.</p><img id="screen" style="width:100%;border-radius:12px;background:#111;min-height:220px" alt="Remote screen"></div>
 <div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
 
 <div class="card"><h3>Recent & Favorites</h3><div id="recent"></div></div>
@@ -72,7 +73,7 @@ async function sendChat(){
 async function loadChat(){
   if(!sessionId)return;
   const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.asc','GET');
-  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>').join('');
+  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.filter(m=>!String(m.body||'').startsWith('[frame]')).map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>').join('');
 }
 gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
 // Recent devices and favorites
@@ -136,6 +137,23 @@ async function setPassword(){
   document.getElementById('tool').textContent='Password access set ✓';
 }
 showRecent();showRecord();showQR();
+// Live screen view and remote tap
+function bridgeSession(){try{if(window.Android&&sessionId)Android.setSession(sessionId)}catch(e){}}
+async function loadFrame(){
+  if(!sessionId)return;
+  const r=await api('messages?session_id=eq.'+sessionId+'&body=like.[frame]*&order=created_at.desc&limit=1','GET');
+  if(Array.isArray(r)&&r.length&&r[0].body)
+    document.getElementById('screen').src='data:image/jpeg;base64,'+r[0].body.slice(7);
+}
+document.addEventListener('click',async e=>{
+  if(e.target.id!=='screen'||!sessionId)return;
+  const rect=e.target.getBoundingClientRect();
+  const x=((e.clientX-rect.left)/rect.width).toFixed(3);
+  const y=((e.clientY-rect.top)/rect.height).toFixed(3);
+  await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[tap]'+x+','+y});
+});
+setInterval(()=>{bridgeSession();loadFrame()},2000);
+
 if(localStorage.getItem('ml_dark')==='1')document.body.style.background='#07122e';
 
 </script></body></html>
