@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeghDesk by MeghLabs</title><style>body{font-family:system-ui;background:#eef2f8;color:#111;margin:0;padding:16px}.wrap{max-width:860px;margin:auto}.card{background:#fff;color:#111;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 4px 18px rgba(10,30,80,.10)} .hero{background:linear-gradient(135deg,#0b2a6b,#123a8a);color:#fff} .hero .code{color:#fff} .top{display:flex;justify-content:space-between;align-items:center} .brand{font-size:26px;font-weight:900;color:#0b2a6b} .ready{color:#128a3a;font-weight:700}input,button{padding:12px;border-radius:11px;border:1px solid #ccc;font-size:16px;margin:4px 4px 4px 0}button{background:#123a8a;color:#fff;border:0;font-weight:800;cursor:pointer}.green{background:#128a3a}.red{background:#b42318}.code{font-size:34px;font-weight:900;letter-spacing:3px;color:#123a8a}li{margin:8px 0}.msg{background:#eef3ff;border-radius:10px;padding:8px;margin:6px 0}</style></head><body><div class="wrap"><div class="top"><div class="brand">☁ MeghDesk</div><div>☰</div></div><p class="ready">● Ready to connect (secure connection)</p>
 <div class="card hero"><h3>Your Address</h3><div class="code" id="mycode">--- --- ---</div><button onclick="gen(true)">New Code</button><p id="reg"></p>
 <div id="incoming"></div></div>
-<div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><p id="status"></p></div>
+<div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><button class="red" onclick="disconnect()">Disconnect</button><button onclick="webShare()">Share My Screen (Web)</button><p id="status"></p></div>
 <div class="card"><h3>Remote Screen</h3><p>After Accept, press Share Screen on the other phone. Tap the picture to tap that phone.</p><img id="screen" style="width:100%;border-radius:12px;background:#111;min-height:220px" alt="Remote screen"></div>
 <div class="card"><h3>File & Screenshot</h3><input type="file" id="filein"><button onclick="sendFile()">Send File</button><button onclick="saveShot()">Save Screenshot</button><p id="filemsg"></p></div>
 <div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
@@ -138,6 +138,35 @@ async function setPassword(){
   document.getElementById('tool').textContent='Password access set ✓';
 }
 showRecent();showRecord();showQR();
+// Disconnect and web screen sharing
+async function disconnect(){
+  if(sessionId)await api('sessions?id=eq.'+sessionId,'PATCH',{status:'disconnected'});
+  sessionId='';localStorage.removeItem('ml_session');
+  document.getElementById('status').textContent='Disconnected.';
+  document.getElementById('screen').removeAttribute('src');
+  record('Disconnected');
+}
+let webStream=null;
+async function webShare(){
+  if(!sessionId){document.getElementById('status').textContent='Connect first, then share screen.';return}
+  try{
+    webStream=await navigator.mediaDevices.getDisplayMedia({video:true});
+    const video=document.createElement('video');
+    video.srcObject=webStream;await video.play();
+    const canvas=document.createElement('canvas');
+    document.getElementById('status').textContent='Sharing your screen...';
+    const timer=setInterval(async()=>{
+      if(!webStream.active||!sessionId){clearInterval(timer);return}
+      canvas.width=360;canvas.height=Math.round(360*video.videoHeight/video.videoWidth)||640;
+      canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',0.4).split(',')[1];
+      await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[frame]'+data});
+    },800);
+  }catch(e){
+    document.getElementById('status').textContent='Screen share not allowed here. Use the MeghDesk app Share Screen button on a phone.';
+  }
+}
+
 // Live screen view and remote tap
 function bridgeSession(){try{if(window.Android&&sessionId)Android.setSession(sessionId)}catch(e){}}
 async function loadFrame(){
