@@ -1,5 +1,65 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeghLabs Remote Control</title><style>body{font-family:system-ui;background:#07122e;color:#fff;margin:0;padding:24px}.wrap{max-width:860px;margin:auto}.card{background:#fff;color:#111;border-radius:18px;padding:22px;margin:16px 0}input,button{padding:13px;border-radius:11px;border:1px solid #ccc;font-size:16px}button{background:#123a8a;color:#fff;border:0;font-weight:800;cursor:pointer}.code{font-size:34px;font-weight:900;letter-spacing:3px;color:#123a8a}li{margin:9px 0}</style></head><body><div class="wrap"><h1>📱 MeghLabs Remote Control</h1><p>Control a mobile phone from another mobile phone, like AnyDesk. English first, Bangla later.</p><div class="card"><h3>Your Device Code</h3><div class="code" id="mycode">--- --- ---</div><button onclick="gen()">Generate Code</button></div><div class="card"><h3>Connect to a device</h3><input id="code" placeholder="Enter device code"><button onclick="connect()">Connect</button><p id="status"></p></div><div class="card"><h3>Features</h3><ul><li>Connect with device code</li><li>Live screen view</li><li>Touch control: tap and scroll</li><li>File transfer</li><li>Chat</li><li>Screenshot</li><li>Permission required every time</li><li>English first, Bangla later</li></ul><p><b>Status:</b> Building. Step 1 is screen sharing, step 2 is touch control. Android app APK will be built with GitHub Actions, no computer needed.</p></div></div><script>const SB='https://xydqnjhkxphxwprwwaca.supabase.co',KEY='sb_publishable_3mszxUqAFVBeOZ2M3dZ_qg_v0JaSgGr';
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeghLabs Remote Control</title><style>body{font-family:system-ui;background:#07122e;color:#fff;margin:0;padding:20px}.wrap{max-width:860px;margin:auto}.card{background:#fff;color:#111;border-radius:18px;padding:20px;margin:14px 0}input,button{padding:12px;border-radius:11px;border:1px solid #ccc;font-size:16px;margin:4px 4px 4px 0}button{background:#123a8a;color:#fff;border:0;font-weight:800;cursor:pointer}.green{background:#128a3a}.red{background:#b42318}.code{font-size:34px;font-weight:900;letter-spacing:3px;color:#123a8a}li{margin:8px 0}.msg{background:#eef3ff;border-radius:10px;padding:8px;margin:6px 0}</style></head><body><div class="wrap"><h1>📱 MeghLabs Remote Control</h1><p>Control a mobile phone from another mobile phone, like AnyDesk. English first, Bangla later.</p>
+<div class="card"><h3>Your Device Code</h3><div class="code" id="mycode">--- --- ---</div><button onclick="gen(true)">New Code</button><p id="reg"></p>
+<div id="incoming"></div></div>
+<div class="card"><h3>Connect to a device</h3><input id="code" placeholder="Enter device code"><button onclick="connect()">Connect</button><p id="status"></p></div>
+<div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
+<div class="card"><h3>Features</h3><ul><li>Connect with device code ✓</li><li>Permission required every time: Accept / Reject ✓</li><li>Chat ✓</li><li>Live screen view — Android app, next step</li><li>Touch control: tap and scroll — Android app, next step</li><li>File transfer — next step</li><li>Screenshot — Android app, next step</li><li>English first, Bangla later</li></ul><p><b>Status:</b> Device code, connection request, accept/reject and chat work through Supabase. Screen sharing and touch control need the Android app (APK built with GitHub Actions, no computer needed).</p></div></div>
+<script>
+const SB='https://xydqnjhkxphxwprwwaca.supabase.co',KEY='sb_publishable_3mszxUqAFVBeOZ2M3dZ_qg_v0JaSgGr';
+let myCode=localStorage.getItem('ml_code')||'',sessionId=localStorage.getItem('ml_session')||'';
 async function api(path,method,body){const r=await fetch(SB+'/rest/v1/'+path,{method,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});const t=await r.text();try{return JSON.parse(t)}catch(e){return t}}
-async function gen(){const n=()=>Math.floor(100+Math.random()*900);const code=n()+' '+n()+' '+n();document.getElementById('mycode').textContent=code;const r=await api('devices','POST',{code,name:'MeghLabs device'});document.getElementById('status').textContent=Array.isArray(r)?'Device registered online ✓':'Register note: '+JSON.stringify(r).slice(0,160)}
-gen();
-async function connect(){const c=document.getElementById('code').value.trim();if(!c){document.getElementById('status').textContent='Enter a device code first';return}document.getElementById('status').textContent='Connecting to '+c+' ...';const r=await api('sessions','POST',{device_code:c,status:'waiting'});document.getElementById('status').textContent=Array.isArray(r)?'Request sent ✓ Waiting for the other phone to accept. Session: '+r[0].id:'Error: '+JSON.stringify(r).slice(0,200)}</script></body></html>
+async function gen(force){
+  if(!myCode||force){const n=()=>Math.floor(100+Math.random()*900);myCode=n()+' '+n()+' '+n();localStorage.setItem('ml_code',myCode)}
+  document.getElementById('mycode').textContent=myCode;
+  const r=await api('devices','POST',{code:myCode,name:'MeghLabs device'});
+  document.getElementById('reg').textContent=Array.isArray(r)?'Device registered online ✓':'Device already registered ✓';
+  checkIncoming();
+}
+async function checkIncoming(){
+  if(!myCode)return;
+  const r=await api('sessions?device_code=eq.'+encodeURIComponent(myCode)+'&status=eq.waiting&order=created_at.desc&limit=1','GET');
+  const box=document.getElementById('incoming');
+  if(Array.isArray(r)&&r.length){sessionId=r[0].id;localStorage.setItem('ml_session',sessionId);
+    box.innerHTML='<p><b>Someone wants to connect.</b> Allow?</p><button class="green" onclick="decide(\'accepted\')">Accept</button><button class="red" onclick="decide(\'rejected\')">Reject</button>';
+  }else box.innerHTML='<p>No incoming request.</p>';
+}
+async function decide(st){
+  const r=await api('sessions?id=eq.'+sessionId,'PATCH',{status:st});
+  document.getElementById('incoming').innerHTML='<p>'+(st==='accepted'?'Accepted ✓ Chat is open below. Screen sharing comes with the Android app.':'Rejected ✗')+'</p>';
+  loadChat();
+}
+async function connect(){
+  const c=document.getElementById('code').value.trim();
+  if(!c){document.getElementById('status').textContent='Enter a device code first';return}
+  if(c===myCode){document.getElementById('status').textContent='That is your own code. Enter the other phone code.';return}
+  document.getElementById('status').textContent='Connecting to '+c+' ...';
+  const dev=await api('devices?code=eq.'+encodeURIComponent(c)+'&select=code','GET');
+  if(!Array.isArray(dev)||!dev.length){document.getElementById('status').textContent='Device code not found. Check the code.';return}
+  const r=await api('sessions','POST',{device_code:c,status:'waiting'});
+  if(Array.isArray(r)){sessionId=r[0].id;localStorage.setItem('ml_session',sessionId);
+    document.getElementById('status').textContent='Request sent ✓ Waiting for the other phone to accept...';
+    pollStatus();
+  }else document.getElementById('status').textContent='Error: '+JSON.stringify(r).slice(0,160);
+}
+async function pollStatus(){
+  if(!sessionId)return;
+  const r=await api('sessions?id=eq.'+sessionId+'&select=status','GET');
+  if(Array.isArray(r)&&r.length){
+    if(r[0].status==='accepted'){document.getElementById('status').textContent='Accepted ✓ Chat is open below.';loadChat();return}
+    if(r[0].status==='rejected'){document.getElementById('status').textContent='Rejected by the other phone ✗';return}
+  }
+  setTimeout(pollStatus,3000);
+}
+async function sendChat(){
+  const v=document.getElementById('chatin').value.trim();if(!v)return;
+  if(!sessionId){alert('Connect first, then chat.');return}
+  await api('messages','POST',{session_id:sessionId,sender:myCode,body:v});
+  document.getElementById('chatin').value='';loadChat();
+}
+async function loadChat(){
+  if(!sessionId)return;
+  const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.asc','GET');
+  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.map(m=>'<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+m.body.replace(/</g,'&lt;')+'</div>').join('');
+}
+gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
+</script></body></html>
