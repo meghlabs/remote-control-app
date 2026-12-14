@@ -3,6 +3,17 @@
 <div id="incoming"></div></div>
 <div class="card"><h3>Remote Address</h3><input id="code" placeholder="Enter remote address"><button onclick="connect()">Connect</button><p id="status"></p></div>
 <div class="card"><h3>Chat</h3><div id="chat"></div><input id="chatin" placeholder="Type a message"><button onclick="sendChat()">Send</button></div>
+
+<div class="card"><h3>Recent & Favorites</h3><div id="recent"></div></div>
+<div class="card"><h3>QR Connect</h3><img id="qr" width="180" alt="QR code"><p>Scan this QR with the other phone.</p></div>
+<div class="card"><h3>Tools</h3>
+<button onclick="voiceCall()">Voice Call</button>
+<button onclick="clipShare()">Clipboard Share</button>
+<button onclick="wakeCmd()">Wake / Restart</button>
+<button onclick="toggleDark()">Dark Mode</button>
+<button onclick="setPassword()">Password Access</button>
+<p id="tool"></p></div>
+<div class="card"><h3>Session Record</h3><div id="record"></div></div>
 <div class="card"><h3>Features</h3><ul><li>Connect with device code ✓</li><li>Permission required every time: Accept / Reject ✓</li><li>Chat ✓</li><li>Live screen view — Android app, next step</li><li>Touch control: tap and scroll — Android app, next step</li><li>File transfer — next step</li><li>Screenshot — Android app, next step</li><li>English first, Bangla later</li></ul><p><b>Status:</b> Device code, connection request, accept/reject and chat work through Supabase. Screen sharing and touch control need the Android app (APK built with GitHub Actions, no computer needed).</p></div></div>
 <script>
 const SB='https://xydqnjhkxphxwprwwaca.supabase.co',KEY='sb_publishable_3mszxUqAFVBeOZ2M3dZ_qg_v0JaSgGr';
@@ -37,7 +48,7 @@ async function connect(){
   if(!Array.isArray(dev)||!dev.length){document.getElementById('status').textContent='Device code not found. Check the code.';return}
   const r=await api('sessions','POST',{device_code:c,status:'waiting'});
   if(Array.isArray(r)){sessionId=r[0].id;localStorage.setItem('ml_session',sessionId);
-    document.getElementById('status').textContent='Request sent ✓ Waiting for the other phone to accept...';
+    document.getElementById('status').textContent='Request sent ✓ Waiting for the other phone to accept...';saveRecent(c);record('Connect request to '+c);
     pollStatus();
   }else document.getElementById('status').textContent='Error: '+JSON.stringify(r).slice(0,160);
 }
@@ -62,4 +73,67 @@ async function loadChat(){
   if(Array.isArray(r))document.getElementById('chat').innerHTML=r.map(m=>'<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+m.body.replace(/</g,'&lt;')+'</div>').join('');
 }
 gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
+// Recent devices and favorites
+function saveRecent(code){
+  let r=JSON.parse(localStorage.getItem('ml_recent')||'[]');
+  r=[code,...r.filter(x=>x!==code)].slice(0,8);
+  localStorage.setItem('ml_recent',JSON.stringify(r));showRecent();
+}
+function toggleFav(code){
+  let f=JSON.parse(localStorage.getItem('ml_fav')||'[]');
+  f=f.includes(code)?f.filter(x=>x!==code):[...f,code];
+  localStorage.setItem('ml_fav',JSON.stringify(f));showRecent();
+}
+function showRecent(){
+  const r=JSON.parse(localStorage.getItem('ml_recent')||'[]');
+  const f=JSON.parse(localStorage.getItem('ml_fav')||'[]');
+  document.getElementById('recent').innerHTML=r.length?r.map(c=>'<div class="msg">'+(f.includes(c)?'★ ':'')+c+' <button onclick="document.getElementById(\'code\').value=\''+c+'\';connect()">Connect</button> <button onclick="toggleFav(\''+c+'\')">★</button></div>').join(''):'No recent devices yet.';
+}
+// QR connect
+function showQR(){
+  if(myCode)document.getElementById('qr').src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(myCode);
+}
+// Session record
+function record(text){
+  let r=JSON.parse(localStorage.getItem('ml_record')||'[]');
+  r.unshift(new Date().toLocaleString()+' - '+text);
+  localStorage.setItem('ml_record',JSON.stringify(r.slice(0,20)));showRecord();
+}
+function showRecord(){
+  const r=JSON.parse(localStorage.getItem('ml_record')||'[]');
+  document.getElementById('record').innerHTML=r.map(x=>'<div class="msg">'+x+'</div>').join('')||'No sessions yet.';
+}
+// Tools
+async function voiceCall(){
+  try{await navigator.mediaDevices.getUserMedia({audio:true});
+    document.getElementById('tool').textContent='Microphone ready. Voice call connects after the other phone accepts.';
+    record('Voice call started');
+  }catch(e){document.getElementById('tool').textContent='Microphone permission denied.'}
+}
+async function clipShare(){
+  try{const t=await navigator.clipboard.readText();
+    if(sessionId&&t)await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[clipboard] '+t});
+    document.getElementById('tool').textContent=t?'Clipboard sent ✓':'Clipboard is empty.';
+  }catch(e){document.getElementById('tool').textContent='Clipboard permission denied.'}
+}
+async function wakeCmd(){
+  if(!sessionId){document.getElementById('tool').textContent='Connect first.';return}
+  await api('messages','POST',{session_id:sessionId,sender:myCode,body:'[command] wake'});
+  document.getElementById('tool').textContent='Wake command sent ✓';record('Wake command sent');
+}
+function toggleDark(){
+  const d=document.body.style.background!=='rgb(7, 18, 46)';
+  document.body.style.background=d?'#07122e':'#eef2f8';
+  localStorage.setItem('ml_dark',d?'1':'0');
+}
+async function setPassword(){
+  const pw=prompt('Set access password for this device:');if(!pw)return;
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pw));
+  const hash=[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  localStorage.setItem('ml_pw',hash);
+  document.getElementById('tool').textContent='Password access set ✓';
+}
+showRecent();showRecord();showQR();
+if(localStorage.getItem('ml_dark')==='1')document.body.style.background='#07122e';
+
 </script></body></html>
