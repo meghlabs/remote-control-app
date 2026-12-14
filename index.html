@@ -42,6 +42,7 @@ async function decide(st){
 async function connect(){
   const c=document.getElementById('code').value.trim();
   if(!c){document.getElementById('status').textContent='Enter a device code first';return}
+  if(!/^[0-9 ]{9,11}$/.test(c)){document.getElementById('status').textContent='Enter a valid 9-digit address.';return}
   if(c===myCode){document.getElementById('status').textContent='That is your own code. Enter the other phone code.';return}
   document.getElementById('status').textContent='Connecting to '+c+' ...';
   const dev=await api('devices?code=eq.'+encodeURIComponent(c)+'&select=code','GET');
@@ -52,14 +53,15 @@ async function connect(){
     pollStatus();
   }else document.getElementById('status').textContent='Error: '+JSON.stringify(r).slice(0,160);
 }
+let polling=false;
 async function pollStatus(){
-  if(!sessionId)return;
+  if(!sessionId||polling)return;polling=true;
   const r=await api('sessions?id=eq.'+sessionId+'&select=status','GET');
   if(Array.isArray(r)&&r.length){
-    if(r[0].status==='accepted'){document.getElementById('status').textContent='Accepted ✓ Chat is open below.';loadChat();return}
-    if(r[0].status==='rejected'){document.getElementById('status').textContent='Rejected by the other phone ✗';return}
+    if(r[0].status==='accepted'){polling=false;document.getElementById('status').textContent='Accepted ✓ Chat is open below.';loadChat();record('Connected');return}
+    if(r[0].status==='rejected'){polling=false;document.getElementById('status').textContent='Rejected by the other phone ✗';return}
   }
-  setTimeout(pollStatus,3000);
+  polling=false;setTimeout(pollStatus,3000);
 }
 async function sendChat(){
   const v=document.getElementById('chatin').value.trim();if(!v)return;
@@ -70,7 +72,7 @@ async function sendChat(){
 async function loadChat(){
   if(!sessionId)return;
   const r=await api('messages?session_id=eq.'+sessionId+'&order=created_at.asc','GET');
-  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.map(m=>'<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+m.body.replace(/</g,'&lt;')+'</div>').join('');
+  if(Array.isArray(r))document.getElementById('chat').innerHTML=r.map(m=> '<div class="msg"><b>'+(m.sender===myCode?'Me':'Other')+':</b> '+String(m.body||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>').join('');
 }
 gen(false);setInterval(checkIncoming,5000);setInterval(loadChat,5000);
 // Recent devices and favorites
